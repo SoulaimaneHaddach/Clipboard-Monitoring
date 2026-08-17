@@ -1,0 +1,16 @@
+using System.Windows;
+using ClipboardManager.ViewModels;
+
+namespace ClipboardManager
+{
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+            // The ViewModel needs the window itself so ClipboardMonitor
+            // can attach its Win32 hook to this window's handle.
+            DataContext = new MainViewModel(this);
+        }
+    }
+}
