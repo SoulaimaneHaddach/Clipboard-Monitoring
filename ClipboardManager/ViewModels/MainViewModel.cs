@@ -1,119 +1,182 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Windows;
-using System.Windows.Input;
+using ClipboardManager.Commands;
 using ClipboardManager.Models;
 using ClipboardManager.Services;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Input;
 
-namespace ClipboardManager.ViewModels
+namespace ClipboardManager.ViewModels;
+
+public class MainViewModel : INotifyPropertyChanged
 {
-    public class MainViewModel : INotifyPropertyChanged
+    private readonly ClipboardMonitor _clipboardMonitor;
+    private readonly DatabaseService _databaseService;
+
+    private ClipboardItem? _selectedItem;
+    private string _searchText = string.Empty;
+
+    public ObservableCollection<ClipboardItem> ClipboardItems { get; }
+        = new();
+
+    public ICollectionView ClipboardItemsView { get; }
+
+    public ClipboardItem? SelectedItem
     {
-        private readonly DatabaseService _db;
-        private readonly ClipboardMonitor _monitor;
+        get => _selectedItem;
 
-        public ObservableCollection<ClipboardItem> Items { get; set; }
-
-        private string _searchText;
-        public string SearchText
+        set
         {
-            get => _searchText;
-            set
-            {
-                _searchText = value;
-                OnPropertyChanged();
-                RefreshList();
-            }
-        }
-        public ICommand PinCommand { get; }
-        public ICommand DeleteCommand { get; }
-        public ICommand CopyCommand { get; }
-        public MainViewModel(Window window)
-        {
-            _db = new DatabaseService();
-            Items = new ObservableCollection<ClipboardItem>(_db.GetAll());
-
-            _monitor = new ClipboardMonitor(window);
-            _monitor.OnClipboardChanged += HandleNewClipboardText;
-            _monitor.Start();
-
-            PinCommand = new RelayCommand(obj => TogglePin((ClipboardItem)obj));
-            DeleteCommand = new RelayCommand(obj => DeleteItem((ClipboardItem)obj));
-            CopyCommand = new RelayCommand(obj => CopyToClipboard((ClipboardItem)obj));
-        }
-
-        private void HandleNewClipboardText(string text)
-        {
-            if (Items.Count > 0 && Items[0].Content == text)
-                return;
-
-            var newItem = new ClipboardItem { Content = text };
-            _db.Insert(newItem);
-e.
-            RefreshList();
-        }
-
-        private void TogglePin(ClipboardItem item)
-        {
-            item.IsPinned = !item.IsPinned;
-            _db.SetPinned(item.Id, item.IsPinned);
-            RefreshList();
-        }
-
-        private void DeleteItem(ClipboardItem item)
-        {
-            _db.Delete(item.Id);
-            RefreshList();
-        }
-
-        private void CopyToClipboard(ClipboardItem item)
-        {
-            System.Windows.Clipboard.SetText(item.Content);
-        }
-
-        private void RefreshList()
-        {
-            var all = _db.GetAll();
-
-            if (!string.IsNullOrWhiteSpace(SearchText))
-            {
-                all = all
-                    .Where(i => i.Content.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
-
-            var ordered = all.OrderByDescending(i => i.IsPinned)
-                              .ThenByDescending(i => i.CopiedAt);
-
-            Items.Clear();
-            foreach (var item in ordered)
-                Items.Add(item);
-        }
-
-        public event PropertyChangedEventHandler PropertyChanged;
-        private void OnPropertyChanged([CallerMemberName] string name = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            _selectedItem = value;
+            OnPropertyChanged();
         }
     }
-    public class RelayCommand : ICommand
+
+    public string SearchText
     {
-        private readonly System.Action<object> _execute;
+        get => _searchText;
 
-        public RelayCommand(System.Action<object> execute)
+        set
         {
-            _execute = execute;
+            _searchText = value;
+            OnPropertyChanged();
+
+            ClipboardItemsView.Refresh();
+        }
+    }
+
+    public ICommand CopyCommand { get; }
+
+    public ICommand PinCommand { get; }
+
+    public ICommand DeleteCommand { get; }
+
+    public MainViewModel()
+    {
+        _databaseService = new DatabaseService();
+
+        LoadItems();
+
+        ClipboardItemsView =
+            CollectionViewSource.GetDefaultView(ClipboardItems);
+
+        ClipboardItemsView.Filter = FilterItems;
+
+        CopyCommand = new RelayCommand(CopyItem);
+
+        PinCommand = new RelayCommand(TogglePin);
+
+        DeleteCommand = new RelayCommand(DeleteItem);
+
+        _clipboardMonitor = new ClipboardMonitor();
+
+        _clipboardMonitor.ClipboardChanged += OnClipboardChanged;
+
+        _clipboardMonitor.Start();
+    }
+
+    private void LoadItems()
+    {
+        var items = _databaseService.GetItems();
+
+        foreach (var item in items)
+        {
+            ClipboardItems.Add(item);
+        }
+    }
+
+    private bool FilterItems(object obj)
+    {
+        if (obj is not ClipboardItem item)
+            return false;
+
+        if (string.IsNullOrWhiteSpace(SearchText))
+            return true;
+
+        return item.Content.Contains(
+            SearchText,
+            StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    private void OnClipboardChanged(string text)
+    {
+        Application.Current.Dispatcher.Invoke(() =>
+        {
+            var existingItem = ClipboardItems
+                .FirstOrDefault(x => x.Content == text);
+
+            if (existingItem != null)
+            {
+                return;
+            }
+
+            var newItem = _databaseService.AddItem(text);
+
+            ClipboardItems.Insert(0, newItem);
+        });
+    }
+
+    private void CopyItem(object? parameter)
+    {
+        if (parameter is not ClipboardItem item)
+            return;
+
+        try
+        {
+            Clipboard.SetText(item.Content);
+        }
+        catch
+        {
+        }
+    }
+
+    private void TogglePin(object? parameter)
+    {
+        if (parameter is not ClipboardItem item)
+            return;
+
+        _databaseService.TogglePin(item);
+
+        ClipboardItems.Remove(item);
+
+        if (item.IsPinned)
+        {
+            ClipboardItems.Insert(0, item);
+        }
+        else
+        {
+            ClipboardItems.Add(item);
         }
 
-        public bool CanExecute(object parameter) => true;
-        public void Execute(object parameter) => _execute(parameter);
+        ClipboardItemsView.Refresh();
+    }
 
-        public event System.EventHandler CanExecuteChanged
-        {
-            add { CommandManager.RequerySuggested += value; }
-            remove { CommandManager.RequerySuggested -= value; }
-        }
+    private void DeleteItem(object? parameter)
+    {
+        if (parameter is not ClipboardItem item)
+            return;
+
+        _databaseService.DeleteItem(item.Id);
+
+        ClipboardItems.Remove(item);
+    }
+
+    public void Stop()
+    {
+        _clipboardMonitor.Stop();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected virtual void OnPropertyChanged(
+        [CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(
+            this,
+            new PropertyChangedEventArgs(propertyName)
+        );
     }
 }

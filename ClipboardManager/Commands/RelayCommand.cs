@@ -1,12 +1,35 @@
-namespace ClipboardManager.Models;
+using System;
+using System.Windows.Input;
 
-public class ClipboardItem
+namespace ClipboardManager.Commands;
+
+public class RelayCommand : ICommand
 {
-    public int Id { get; set; }
+    private readonly Action<object?> _execute;
+    private readonly Predicate<object?>? _canExecute;
 
-    public string Content { get; set; } = string.Empty;
+    public RelayCommand(
+        Action<object?> execute,
+        Predicate<object?>? canExecute = null)
+    {
+        _execute = execute;
+        _canExecute = canExecute;
+    }
 
-    public DateTime CreatedAt { get; set; }
+    public bool CanExecute(object? parameter)
+    {
+        return _canExecute == null || _canExecute(parameter);
+    }
 
-    public bool IsPinned { get; set; }
+    public void Execute(object? parameter)
+    {
+        _execute(parameter);
+    }
+
+    public event EventHandler? CanExecuteChanged;
+
+    public void RaiseCanExecuteChanged()
+    {
+        CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+    }
 }

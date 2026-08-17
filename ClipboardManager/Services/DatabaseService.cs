@@ -1,117 +1,153 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using Microsoft.Data.Sqlite;
 using ClipboardManager.Models;
+using Microsoft.Data.Sqlite;
 
-namespace ClipboardManager.Services
+namespace ClipboardManager.Services;
+
+public class DatabaseService
 {
-    public class DatabaseService
+    private readonly string _connectionString;
+
+    public DatabaseService()
     {
-        private readonly string _connectionString;
+        string databasePath = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory,
+            "clipboard.db"
+        );
 
-        public DatabaseService()
+        _connectionString = $"Data Source={databasePath}";
+
+        InitializeDatabase();
+    }
+
+    private void InitializeDatabase()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+
+        connection.Open();
+
+        string commandText = @"
+            CREATE TABLE IF NOT EXISTS ClipboardItems (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Content TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                IsPinned INTEGER NOT NULL DEFAULT 0
+            );
+        ";
+
+        using var command = new SqliteCommand(commandText, connection);
+
+        command.ExecuteNonQuery();
+    }
+
+    public List<ClipboardItem> GetItems()
+    {
+        var items = new List<ClipboardItem>();
+
+        using var connection = new SqliteConnection(_connectionString);
+
+        connection.Open();
+
+        string query = @"
+            SELECT Id, Content, CreatedAt, IsPinned
+            FROM ClipboardItems
+            ORDER BY IsPinned DESC, CreatedAt DESC;
+        ";
+
+        using var command = new SqliteCommand(query, connection);
+
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
         {
-            string folder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "ClipboardManager");
-
-            Directory.CreateDirectory(folder);
-
-            string dbPath = Path.Combine(folder, "clipboard.db");
-            _connectionString = $"Data Source={dbPath}";
-
-            InitializeDatabase();
-        }
-
-        private void InitializeDatabase()
-        {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = @"
-                CREATE TABLE IF NOT EXISTS ClipboardItems (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Content TEXT NOT NULL,
-                    CopiedAt TEXT NOT NULL,
-                    IsPinned INTEGER NOT NULL
-                );";
-            command.ExecuteNonQuery();
-        }
-
-        public void Insert(ClipboardItem item)
-        {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = @"
-                INSERT INTO ClipboardItems (Content, CopiedAt, IsPinned)
-                VALUES ($content, $copiedAt, $isPinned);";
-
-            command.Parameters.AddWithValue("$content", item.Content);
-            command.Parameters.AddWithValue("$copiedAt", item.CopiedAt.ToString("o"));
-            command.Parameters.AddWithValue("$isPinned", item.IsPinned ? 1 : 0);
-
-            command.ExecuteNonQuery();
-        }
-
-        public List<ClipboardItem> GetAll()
-        {
-            var items = new List<ClipboardItem>();
-
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = @"
-                SELECT Id, Content, CopiedAt, IsPinned
-                FROM ClipboardItems
-                ORDER BY CopiedAt DESC;";
-
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
+            items.Add(new ClipboardItem
             {
-                items.Add(new ClipboardItem
-                {
-                    Id = reader.GetInt32(0),
-                    Content = reader.GetString(1),
-                    CopiedAt = DateTime.Parse(reader.GetString(2)),
-                    IsPinned = reader.GetInt32(3) == 1
-                });
-            }
-
-            return items;
+                Id = reader.GetInt32(0),
+                Content = reader.GetString(1),
+                CreatedAt = DateTime.Parse(reader.GetString(2)),
+                IsPinned = reader.GetInt32(3) == 1
+            });
         }
 
-        public void SetPinned(int id, bool isPinned)
+        return items;
+    }
+
+    public ClipboardItem AddItem(string content)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+
+        connection.Open();
+
+        DateTime createdAt = DateTime.Now;
+
+        string query = @"
+            INSERT INTO ClipboardItems
+            (Content, CreatedAt, IsPinned)
+            VALUES
+            (@content, @createdAt, 0);
+
+            SELECT last_insert_rowid();
+        ";
+
+        using var command = new SqliteCommand(query, connection);
+
+        command.Parameters.AddWithValue("@content", content);
+        command.Parameters.AddWithValue(
+            "@createdAt",
+            createdAt.ToString("O")
+        );
+
+        int id = Convert.ToInt32(command.ExecuteScalar());
+
+        return new ClipboardItem
         {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
+            Id = id,
+            Content = content,
+            CreatedAt = createdAt,
+            IsPinned = false
+        };
+    }
 
-            var command = connection.CreateCommand();
-            command.CommandText = @"
-                UPDATE ClipboardItems
-                SET IsPinned = $isPinned
-                WHERE Id = $id;";
+    public void TogglePin(ClipboardItem item)
+    {
+        using var connection = new SqliteConnection(_connectionString);
 
-            command.Parameters.AddWithValue("$isPinned", isPinned ? 1 : 0);
-            command.Parameters.AddWithValue("$id", id);
+        connection.Open();
 
-            command.ExecuteNonQuery();
-        }
+        item.IsPinned = !item.IsPinned;
 
-        public void Delete(int id)
-        {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
+        string query = @"
+            UPDATE ClipboardItems
+            SET IsPinned = @isPinned
+            WHERE Id = @id;
+        ";
 
-            var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM ClipboardItems WHERE Id = $id;";
-            command.Parameters.AddWithValue("$id", id);
+        using var command = new SqliteCommand(query, connection);
 
-            command.ExecuteNonQuery();
-        }
+        command.Parameters.AddWithValue(
+            "@isPinned",
+            item.IsPinned ? 1 : 0
+        );
+
+        command.Parameters.AddWithValue("@id", item.Id);
+
+        command.ExecuteNonQuery();
+    }
+
+    public void DeleteItem(int id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+
+        connection.Open();
+
+        string query = @"
+            DELETE FROM ClipboardItems
+            WHERE Id = @id;
+        ";
+
+        using var command = new SqliteCommand(query, connection);
+
+        command.Parameters.AddWithValue("@id", id);
+
+        command.ExecuteNonQuery();
     }
 }
