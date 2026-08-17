@@ -9,7 +9,7 @@ public class DatabaseService
 
     public DatabaseService()
     {
-        string databasePath = Path.Combine(
+        string databasePath = System.IO.Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory,
             "clipboard.db"
         );

@@ -21,4 +21,10 @@ public partial class MainWindow : Window
             viewModel.Stop();
         }
     }
+
+    private void ClearSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
+    }
 }

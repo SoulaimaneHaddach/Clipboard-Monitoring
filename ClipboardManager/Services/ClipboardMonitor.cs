@@ -1,68 +1,59 @@
 using System;
 using System.Windows;
-using System.Windows.Interop;
-using System.Runtime.InteropServices;
+using System.Windows.Threading;
 
-namespace ClipboardManager.Services
+namespace ClipboardManager.Services;
+
+public class ClipboardMonitor
 {
-    public class ClipboardMonitor
+    private readonly DispatcherTimer _timer;
+
+    private string _lastClipboardText = string.Empty;
+
+    public event Action<string>? ClipboardChanged;
+
+    public ClipboardMonitor()
     {
-        private readonly Window _window;
-        private HwndSource _source;
-        private const int WM_CLIPBOARDUPDATE = 0x031D;
-
-        public event Action<string> OnClipboardChanged;
-
-        public ClipboardMonitor(Window window)
+        _timer = new DispatcherTimer
         {
-            _window = window;
-        }
+            Interval = TimeSpan.FromMilliseconds(500)
+        };
 
-        public void Start()
+        _timer.Tick += CheckClipboard;
+    }
+
+    public void Start()
+    {
+        _timer.Start();
+    }
+
+    public void Stop()
+    {
+        _timer.Stop();
+    }
+
+    private void CheckClipboard(object? sender, EventArgs e)
+    {
+        try
         {
-            var helper = new WindowInteropHelper(_window);
-            _source = HwndSource.FromHwnd(helper.Handle);
-            _source.AddHook(WndProc);
-            AddClipboardFormatListener(helper.Handle);
-        }
+            if (!Clipboard.ContainsText())
+                return;
 
-        public void Stop()
+            string text = Clipboard.GetText();
+
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+
+            if (text == _lastClipboardText)
+                return;
+
+            _lastClipboardText = text;
+
+            ClipboardChanged?.Invoke(text);
+        }
+        catch
         {
-            if (_source != null)
-            {
-                var helper = new WindowInteropHelper(_window);
-                RemoveClipboardFormatListener(helper.Handle);
-                _source.RemoveHook(WndProc);
-            }
+            // Clipboard can temporarily be locked by another application.
         }
-
-        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            if (msg == WM_CLIPBOARDUPDATE)
-            {
-                try
-                {
-                    if (System.Windows.Clipboard.ContainsText())
-                    {
-                        string text = System.Windows.Clipboard.GetText();
-                        if (!string.IsNullOrWhiteSpace(text))
-                        {
-                            OnClipboardChanged?.Invoke(text);
-                        }
-                    }
-                }
-                catch
-                {
-                    // Clipboard can be locked by another app for a moment; ignore that case.
-                }
-            }
-            return IntPtr.Zero;
-        }
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool AddClipboardFormatListener(IntPtr hwnd);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
     }
 }

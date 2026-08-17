@@ -3,146 +3,290 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="clr-namespace:ClipboardManager.ViewModels"
+    xmlns:conv="clr-namespace:ClipboardManager.Converters"
     Title="Clipboard Manager"
-    Width="800"
-    Height="600"
-    Background="#1E1E1E">
+    Width="820"
+    Height="640"
+    MinWidth="480"
+    MinHeight="420"
+    Background="{StaticResource BgBrush}"
+    FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
+            <conv:StringEmptyToVisibilityConverter x:Key="StringEmptyToVisibilityConverter" />
+            <conv:PinIconConverter x:Key="PinIconConverter" />
+            <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        </ResourceDictionary>
+    </Window.Resources>
 
     <Window.DataContext>
         <vm:MainViewModel />
     </Window.DataContext>
 
-    <Grid Margin="25">
+    <Grid Margin="28,24,28,24">
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="20" />
+            <RowDefinition Height="18" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Header -->
+        <!-- ===================== Header ===================== -->
 
-        <StackPanel>
+        <StackPanel Grid.Row="0">
 
-            <TextBlock
-                Text="Clipboard Manager"
-                FontSize="28"
-                FontWeight="Bold"
-                Foreground="White" />
+            <Grid Margin="0,0,0,4">
 
-            <TextBlock
-                Text="Your clipboard history"
-                Foreground="#A0A0A0"
-                Margin="0,5,0,15" />
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <TextBox
-                Height="40"
-                FontSize="15"
-                Padding="12"
-                Text="{Binding SearchText,
-                               UpdateSourceTrigger=PropertyChanged}" />
+                <!-- Little logo mark -->
+                <Border
+                    Grid.Column="0"
+                    Width="36" Height="36"
+                    Background="{StaticResource AccentSoftBrush}"
+                    CornerRadius="9"
+                    Margin="0,0,12,0">
+                    <Border
+                        Width="14" Height="18"
+                        Background="{StaticResource AccentBrush}"
+                        CornerRadius="3"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                        <Border
+                            Width="8" Height="4"
+                            Background="{StaticResource AccentSoftBrush}"
+                            CornerRadius="2"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,-2,0,0" />
+                    </Border>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock
+                        Text="Clipboard Manager"
+                        FontSize="24"
+                        FontWeight="SemiBold"
+                        Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock
+                        Text="Your clipboard history"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        FontSize="12.5"
+                        Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- Item counter badge -->
+                <Border
+                    Grid.Column="2"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush2}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="10,5"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        FontSize="12"
+                        FontWeight="SemiBold">
+                        <Run Text="{Binding ClipboardItems.Count, Mode=OneWay}" />
+                        <Run Text=" items" />
+                    </TextBlock>
+                </Border>
+
+            </Grid>
+
+            <!-- Search box -->
+            <Grid Margin="0,16,0,0">
+
+                <TextBox
+                    x:Name="SearchBox"
+                    Height="42"
+                    Style="{StaticResource SearchTextBoxStyle}"
+                    Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+
+                <!-- Search icon -->
+                <TextBlock
+                    Text="&#xE721;"
+                    FontFamily="Segoe MDL2 Assets"
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    FontSize="14"
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Left"
+                    IsHitTestVisible="False" />
+
+                <!-- Placeholder text -->
+                <TextBlock
+                    Text="Search clipboard history..."
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    FontSize="14"
+                    Margin="38,0,0,0"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Left"
+                    IsHitTestVisible="False"
+                    Visibility="{Binding SearchText, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+
+                <!-- Clear button -->
+                <Button
+                    x:Name="ClearSearchButton"
+                    Content="&#xE711;"
+                    Style="{StaticResource IconButtonStyle}"
+                    Width="28" Height="28"
+                    Margin="0,0,6,0"
+                    FontSize="11"
+                    HorizontalAlignment="Right"
+                    Click="ClearSearchButton_Click"
+                    Visibility="{Binding SearchText, Converter={StaticResource StringEmptyToVisibilityConverter}, ConverterParameter=Invert}" />
+
+            </Grid>
 
         </StackPanel>
 
 
-        <!-- Clipboard History -->
+        <!-- ===================== Clipboard History ===================== -->
 
-        <ListBox
-            Grid.Row="2"
-            ItemsSource="{Binding ClipboardItemsView}"
-            SelectedItem="{Binding SelectedItem}"
-            Background="Transparent"
-            BorderThickness="0">
+        <Grid Grid.Row="2">
 
-            <ListBox.ItemTemplate>
+            <ListBox
+                Style="{StaticResource ItemsListBoxStyle}"
+                ItemsSource="{Binding ClipboardItemsView}"
+                SelectedItem="{Binding SelectedItem}">
 
-                <DataTemplate>
+                <ListBox.ItemTemplate>
 
-                    <Border
-                        Background="#2A2A2A"
-                        CornerRadius="8"
-                        Padding="15"
-                        Margin="0,0,0,10">
+                    <DataTemplate>
 
-                        <Grid>
+                        <Border Style="{StaticResource CardStyle}">
 
-                            <Grid.ColumnDefinitions>
+                            <Grid>
 
-                                <ColumnDefinition Width="*" />
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                                <ColumnDefinition Width="Auto" />
+                                <!-- Content -->
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
 
-                            </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        FontSize="10.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{StaticResource PinBrush}"
+                                        Margin="0,0,0,6"
+                                        Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
+                                        <Run Text="&#xE840; " FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                                        <Run Text="PINNED" />
+                                    </TextBlock>
 
+                                    <TextBlock
+                                        Text="{Binding Content}"
+                                        Foreground="{StaticResource TextPrimaryBrush}"
+                                        FontSize="14.5"
+                                        LineHeight="20"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap"
+                                        MaxHeight="60" />
 
-                            <!-- Content -->
+                                    <TextBlock
+                                        Text="{Binding CreatedAt}"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        Margin="0,8,0,0"
+                                        FontSize="11.5" />
 
-                            <StackPanel>
+                                </StackPanel>
 
-                                <TextBlock
-                                    Text="{Binding Content}"
-                                    Foreground="White"
-                                    FontSize="15"
-                                    TextWrapping="Wrap"
-                                    MaxHeight="60" />
+                                <!-- Buttons -->
+                                <StackPanel
+                                    Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0">
 
-                                <TextBlock
-                                    Text="{Binding CreatedAt}"
-                                    Foreground="#888888"
-                                    Margin="0,8,0,0"
-                                    FontSize="12" />
+                                    <Button
+                                        Content="&#xE8C8;"
+                                        ToolTip="Copy"
+                                        Style="{StaticResource CopyButtonStyle}"
+                                        Command="{Binding DataContext.CopyCommand,
+                                            RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
 
-                            </StackPanel>
+                                    <Button
+                                        Content="{Binding IsPinned, Converter={StaticResource PinIconConverter}}"
+                                        ToolTip="Pin / Unpin"
+                                        Style="{StaticResource PinButtonStyle}"
+                                        Command="{Binding DataContext.PinCommand,
+                                            RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
 
+                                    <Button
+                                        Content="&#xE74D;"
+                                        ToolTip="Delete"
+                                        Style="{StaticResource DeleteButtonStyle}"
+                                        Command="{Binding DataContext.DeleteCommand,
+                                            RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
 
-                            <!-- Buttons -->
+                                </StackPanel>
 
-                            <StackPanel
-                                Grid.Column="1"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center">
+                            </Grid>
 
-                                <Button
-                                    Content="Copy"
-                                    Margin="5"
-                                    Padding="10,5"
-                                    Command="{Binding DataContext.CopyCommand,
-                                        RelativeSource={
-                                            RelativeSource AncestorType=Window
-                                        }}"
-                                    CommandParameter="{Binding}" />
+                        </Border>
 
-                                <Button
-                                    Content="Pin"
-                                    Margin="5"
-                                    Padding="10,5"
-                                    Command="{Binding DataContext.PinCommand,
-                                        RelativeSource={
-                                            RelativeSource AncestorType=Window
-                                        }}"
-                                    CommandParameter="{Binding}" />
+                    </DataTemplate>
 
-                                <Button
-                                    Content="Delete"
-                                    Margin="5"
-                                    Padding="10,5"
-                                    Command="{Binding DataContext.DeleteCommand,
-                                        RelativeSource={
-                                            RelativeSource AncestorType=Window
-                                        }}"
-                                    CommandParameter="{Binding}" />
+                </ListBox.ItemTemplate>
 
-                            </StackPanel>
+            </ListBox>
 
-                        </Grid>
+            <!-- Empty state -->
+            <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{Binding ClipboardItems.Count, Converter={StaticResource CountToVisibilityConverter}}">
 
-                    </Border>
+                <Border
+                    Width="56" Height="56"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush2}"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    HorizontalAlignment="Center">
+                    <TextBlock
+                        Text="&#xE8C8;"
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="22"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                </Border>
 
-                </DataTemplate>
+                <TextBlock
+                    Text="Nothing here yet"
+                    Foreground="{StaticResource TextPrimaryBrush}"
+                    FontSize="15"
+                    FontWeight="SemiBold"
+                    HorizontalAlignment="Center"
+                    Margin="0,14,0,4" />
 
-            </ListBox.ItemTemplate>
+                <TextBlock
+                    Text="Copy something and it will show up here."
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    FontSize="12.5"
+                    HorizontalAlignment="Center" />
 
-        </ListBox>
+            </StackPanel>
+
+        </Grid>
 
     </Grid>
 

@@ -1,18 +1,12 @@
-using System;
+namespace ClipboardManager.Models;
 
-namespace ClipboardManager.Models
+public class ClipboardItem
 {
-    public class ClipboardItem
-    {
-        public int Id { get; set; }
-        public string Content { get; set; }
-        public DateTime CopiedAt { get; set; }
-        public bool IsPinned { get; set; }
+    public int Id { get; set; }
 
-        public ClipboardItem()
-        {
-            CopiedAt = DateTime.Now;
-            IsPinned = false;
-        }
-    }
+    public string Content { get; set; } = string.Empty;
+
+    public DateTime CreatedAt { get; set; }
+
+    public bool IsPinned { get; set; }
 }
