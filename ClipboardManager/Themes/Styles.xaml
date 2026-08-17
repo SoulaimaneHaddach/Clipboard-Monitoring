@@ -145,7 +145,6 @@
         </Setter>
     </Style>
 
-    <!-- Card style used inside the DataTemplate, with hover + pinned trigger -->
     <Style x:Key="CardStyle" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush2}" />

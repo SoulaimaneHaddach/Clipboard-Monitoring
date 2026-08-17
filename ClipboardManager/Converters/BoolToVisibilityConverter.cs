@@ -4,9 +4,6 @@ using System.Windows.Data;
 
 namespace ClipboardManager.Converters;
 
-/// <summary>
-/// Returns Visible when the bound bool is true, Collapsed otherwise.
-/// </summary>
 public class BoolToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

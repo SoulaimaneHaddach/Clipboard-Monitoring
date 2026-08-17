@@ -4,10 +4,6 @@ using System.Windows.Data;
 
 namespace ClipboardManager.Converters;
 
-/// <summary>
-/// Returns Visible when the bound string is null/empty, Collapsed otherwise.
-/// Used to fake a placeholder/watermark on the search TextBox.
-/// </summary>
 public class StringEmptyToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

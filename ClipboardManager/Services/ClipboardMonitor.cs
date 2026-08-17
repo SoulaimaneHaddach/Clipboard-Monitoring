@@ -53,7 +53,6 @@ public class ClipboardMonitor
         }
         catch
         {
-            // Clipboard can temporarily be locked by another application.
         }
     }
 }

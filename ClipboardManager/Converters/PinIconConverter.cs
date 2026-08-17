@@ -3,14 +3,10 @@ using System.Windows.Data;
 
 namespace ClipboardManager.Converters;
 
-/// <summary>
-/// Returns a filled pin glyph when IsPinned is true, an outline pin glyph otherwise.
-/// Glyphs are from the "Segoe MDL2 Assets" font that ships with Windows.
-/// </summary>
 public class PinIconConverter : IValueConverter
 {
-    private const string PinnedGlyph = "\uE840";   // PinFill
-    private const string UnpinnedGlyph = "\uE718"; // Pin
+    private const string PinnedGlyph = "\uE840";
+    private const string UnpinnedGlyph = "\uE718";
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
